@@ -1,22 +1,465 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Heart of Stars</title>
-  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style/style.css">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tri ân 20/11 — Animation nhẹ</title>
+<style>
+  :root{
+    --bg1:#0f1724;
+    --bg2:#1b2a44;
+    --accent:#ffd2a6;
+    --text:#fff9f1;
+  }
+  html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+  body{
+    background: linear-gradient(180deg,var(--bg1), var(--bg2));
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:var(--text);
+  }
+  .stage{
+    width: 100%;
+    max-width: 1100px;
+    aspect-ratio: 16/9;
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 10px 40px rgba(3,8,20,0.7), inset 0 1px 0 rgba(255,255,255,0.02);
+    background: radial-gradient(1200px 600px at 10% 10%, rgba(255,214,170,0.06), transparent 10%),
+                radial-gradient(1000px 400px at 90% 80%, rgba(255,183,120,0.03), transparent 10%);
+  }
+  canvas{display:block;width:100%;height:100%;}
+  .controls{
+    position:absolute;
+    left:16px;
+    bottom:16px;
+    display:flex;
+    gap:10px;
+    z-index:20;
+  }
+  button{
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    border:1px solid rgba(255,255,255,0.06);
+    color:var(--text);
+    padding:8px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    backdrop-filter: blur(6px);
+  }
+  button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.08);}
+  .title{
+    position:absolute;
+    left:50%;
+    top:14%;
+    transform:translateX(-50%);
+    text-align:center;
+    z-index:10;
+    pointer-events:none;
+    width:90%;
+  }
+  .title h1{
+    margin:0;
+    font-weight:700;
+    font-size:clamp(20px,3.6vw,44px);
+    letter-spacing:0.6px;
+    color:var(--text);
+    text-shadow: 0 6px 24px rgba(0,0,0,0.6), 0 2px 8px rgba(255,200,150,0.06);
+  }
+  .title p{
+    margin:6px 0 0;
+    font-size:clamp(12px,1.6vw,18px);
+    color:rgba(255,245,235,0.86);
+    opacity:0.95;
+  }
+  .record-indicator{
+    position:absolute;
+    right:14px;
+    top:14px;
+    z-index:20;
+    display:flex;
+    gap:10px;
+    align-items:center;
+    color:var(--text);
+    font-weight:600;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+  }
+  .dot{width:12px;height:12px;border-radius:50%;background:#ff6b6b;box-shadow:0 0 12px rgba(255,107,107,0.8);display:inline-block;opacity:0;transform:scale(.6);transition:all .25s;}
+  .dot.on{opacity:1;transform:scale(1);}
+  .hint{
+    position:absolute;
+    left:16px;
+    top:16px;
+    color:rgba(255,255,255,0.7);
+    font-size:13px;
+    z-index:20;
+  }
+  @media (max-width:600px){
+    .controls{flex-direction:column;right:10px;left:auto;bottom:12px;}
+    .title{top:10%;}
+  }
+</style>
 </head>
 <body>
-  <div class="cosmic-bg"></div>
-  <canvas id="canvas"></canvas>
-  <div class="message">
-    <div>I love you in every universe</div>
-    <div class="subtitle">Anh yêu em...Cho dù ở vũ trụ nào anh vẫn yêu em</div>
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+
+    <div class="title" aria-hidden="true">
+      <h1 id="heading">Tri ân Ngày Nhà Giáo Việt Nam 20/11</h1>
+      <p id="sub">Kính chúc các thầy cô sức khỏe — tri thức, tâm huyết và lòng yêu thương luôn đồng hành.</p>
+    </div>
+
+    <div class="hint">Nhấn <strong>Ghi</strong> để xuất video (WebM). Chrome/Firefox tốt nhất.</div>
+
+    <div class="record-indicator" id="recInd">
+      <span class="dot" id="recDot"></span>
+      <span id="recText">Không ghi</span>
+    </div>
+
+    <div class="controls" role="toolbar" aria-label="Controls">
+      <button id="playBtn">⏯️ Phát / Tạm dừng</button>
+      <button id="resetBtn" class="secondary">🔁 Tải lại hiệu ứng</button>
+      <button id="recordBtn">⏺️ Ghi</button>
+      <button id="downloadBtn" class="secondary" disabled>⬇️ Tải xuống</button>
+    </div>
   </div>
-  <audio id="bg-music" loop>
-    <source src="./style/Beneath the Rain.mp3" type="audio/mpeg">
-  </audio>
-  <script src="./style/script.js"></script>
+
+<script>
+/* ===== Animation + Recording for Tri ân 20/11 =====
+   Single-file, no dependencies.
+   - Canvas animation: petals + bokeh particles + soft glow
+   - Controls: play/pause, reset, start/stop recording, download webm
+*/
+
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: true });
+  let W = 1280, H = 720;
+  const DPR = Math.max(1, window.devicePixelRatio || 1);
+  let running = true;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    W = Math.max(640, Math.round(rect.width));
+    H = Math.round(rect.height);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+
+  // Utility
+  function rand(a,b){return a + Math.random()*(b-a);}
+  function lerp(a,b,t){return a + (b-a)*t;}
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+
+  // Petal class
+  class Petal {
+    constructor(){
+      this.reset(true);
+    }
+    reset(init=false){
+      this.x = rand(-0.1*W, 1.1*W);
+      this.y = init ? rand(-0.8*H, 1.2*H) : -rand(10, 150);
+      this.size = rand(14, 46);
+      this.angle = rand(0, Math.PI*2);
+      this.angularVel = rand(-0.005, 0.01);
+      this.vx = rand(-0.15, 0.15);
+      this.vy = rand(0.3, 1.2);
+      this.color = `hsla(${rand(10,35)}, 90%, ${rand(60,82)}%, ${rand(0.7,0.98)})`;
+      this.sway = rand(20, 120);
+      this.life = rand(12, 26);
+      this.age = 0;
+      this.rotation = rand(0,360);
+    }
+    step(dt){
+      this.age += dt;
+      this.x += this.vx * dt * 60 + Math.sin((this.age/this.sway))*0.3*dt*60;
+      this.y += this.vy * dt * 60;
+      this.angle += this.angularVel * dt * 60;
+      if(this.y > H + 80 || this.x < -150 || this.x > W + 150) this.reset();
+    }
+    draw(ctx){
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.angle);
+      // petal shape via bezier
+      const s = this.size;
+      ctx.scale(1, 0.85);
+      const g = ctx.createLinearGradient(-s*0.3,-s,s*0.8,s*0.8);
+      g.addColorStop(0, this.color);
+      g.addColorStop(1, "rgba(255,255,255,0.05)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -s*0.6);
+      ctx.bezierCurveTo(s*0.9, -s*0.4, s*0.9, s*0.6, 0, s*0.9);
+      ctx.bezierCurveTo(-s*0.9, s*0.6, -s*0.9, -s*0.4, 0, -s*0.6);
+      ctx.closePath();
+      ctx.shadowColor = "rgba(0,0,0,0.15)";
+      ctx.shadowBlur = Math.min(18, s*0.6);
+      ctx.fill();
+      // tiny highlight
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.beginPath();
+      ctx.ellipse(s*0.06, -s*0.05, s*0.25, s*0.12, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // Bokeh particle
+  class Bokeh {
+    constructor(){
+      this.reset();
+    }
+    reset(){
+      this.x = rand(0, W);
+      this.y = rand(0, H);
+      this.size = rand(6, 36);
+      this.alpha = rand(0.04, 0.18);
+      this.pulse = rand(0.4, 1.6);
+      this.t = rand(0, Math.PI*2);
+    }
+    step(dt){
+      this.t += dt * 0.6 * this.pulse;
+      // gentle drift
+      this.x += Math.cos(this.t*0.3) * 0.02 * dt * 60;
+      this.y += Math.sin(this.t*0.2) * 0.01 * dt * 60;
+      if(this.x < -50 || this.x > W+50 || this.y<-50 || this.y>H+50) this.reset();
+    }
+    draw(ctx){
+      const r = this.size;
+      const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
+      grad.addColorStop(0, `rgba(255,230,200,${this.alpha*1.0})`);
+      grad.addColorStop(0.6, `rgba(255,200,150,${this.alpha*0.35})`);
+      grad.addColorStop(1, `rgba(255,150,80,0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  // Setup collections
+  let petals = [];
+  let bokehs = [];
+  function initScene(){
+    petals = [];
+    bokehs = [];
+    const petalCount = Math.round(clamp(W*H/8000, 24, 120));
+    for(let i=0;i<petalCount;i++) petals.push(new Petal());
+    const bokehCount = Math.round(clamp(W*H/25000, 12, 40));
+    for(let i=0;i<bokehCount;i++) bokehs.push(new Bokeh());
+  }
+
+  // gentle vignette
+  function drawBackground(){
+    // soft gradient
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0, "rgba(16,22,36,0.96)");
+    g.addColorStop(1, "rgba(18,28,46,0.94)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+
+    // subtle radial warm light
+    const rg = ctx.createRadialGradient(W*0.8, H*0.18, 10, W*0.9, H*0.2, Math.max(W,H));
+    rg.addColorStop(0, "rgba(255,205,150,0.06)");
+    rg.addColorStop(1, "rgba(255,205,150,0)");
+    ctx.fillStyle = rg;
+    ctx.fillRect(0,0,W,H);
+
+    // soft vignette
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    const vg = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.5, W/2, H/2, Math.max(W,H));
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,0.28)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0,0,W,H);
+    ctx.restore();
+  }
+
+  // Time
+  let last = performance.now();
+
+  function step(now){
+    const dt = Math.min(0.06, (now - last)/1000);
+    last = now;
+    if(running){
+      update(dt);
+      draw();
+    }
+    raf = requestAnimationFrame(step);
+  }
+
+  function update(dt){
+    petals.forEach(p => p.step(dt));
+    bokehs.forEach(b => b.step(dt));
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    drawBackground();
+
+    // draw bokeh behind petals (soft)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    bokehs.forEach(b => b.draw(ctx));
+    ctx.restore();
+
+    // petals
+    petals.sort((a,b)=> a.size - b.size);
+    petals.forEach(p => p.draw(ctx));
+
+    // soft overlay sparkles
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = "rgba(255,245,230,0.02)";
+    ctx.fillRect(0,0,W,H);
+    ctx.restore();
+
+    // gentle centered glow + subtitle text rendered via DOM (but add glow on canvas)
+    drawCenterGlow();
+  }
+
+  function drawCenterGlow(){
+    const cx = W/2, cy = H*0.32;
+    const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(W,H)*0.8);
+    rg.addColorStop(0, "rgba(255,230,200,0.06)");
+    rg.addColorStop(0.5, "rgba(255,200,150,0.02)");
+    rg.addColorStop(1, "rgba(255,200,150,0)");
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.rect(0,0,W,H);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // controls
+  const playBtn = document.getElementById('playBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const recordBtn = document.getElementById('recordBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const recText = document.getElementById('recText');
+  const recDot = document.getElementById('recDot');
+
+  playBtn.addEventListener('click', () => {
+    running = !running;
+    playBtn.textContent = running ? "⏯️ Phát / Tạm dừng" : "⏸️ Đã tạm dừng";
+    if(running) last = performance.now();
+  });
+  resetBtn.addEventListener('click', () => { initScene(); });
+
+  // Recording via canvas.captureStream()
+  let recorder = null;
+  let recordedChunks = [];
+  let recording = false;
+  function updateRecIndicator(){
+    if(recording){
+      recText.textContent = 'Đang ghi…';
+      recDot.classList.add('on');
+      downloadBtn.disabled = true;
+    } else {
+      recText.textContent = 'Không ghi';
+      recDot.classList.remove('on');
+    }
+  }
+
+  recordBtn.addEventListener('click', async () => {
+    if(!recording){
+      // start recording
+      recordedChunks = [];
+      try{
+        // set desired fps and bitrate
+        const stream = canvas.captureStream(60); // request 60fps
+        const options = { mimeType: 'video/webm;codecs=vp9', bitsPerSecond: 3_000_000 };
+        recorder = new MediaRecorder(stream, options);
+      } catch(e){
+        try{
+          const stream = canvas.captureStream(30);
+          recorder = new MediaRecorder(stream);
+        } catch(err){
+          alert('Trình duyệt của bạn không hỗ trợ MediaRecorder cho canvas.\nHãy dùng Chrome/Firefox mới nhất.');
+          console.error(err);
+          return;
+        }
+      }
+      recorder.ondataavailable = e => {
+        if(e.data && e.data.size) recordedChunks.push(e.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        downloadBtn.href = url;
+        const ts = new Date().toISOString().replace(/[:.]/g,'-');
+        downloadBtn.download = `TriAn-20-11-${ts}.webm`;
+        downloadBtn.disabled = false;
+      };
+      recorder.onerror = e => { console.error('Recorder error', e); };
+      recorder.start();
+      recording = true;
+      recordBtn.textContent = '⏹️ Dừng ghi';
+      updateRecIndicator();
+    } else {
+      // stop recording
+      if(recorder && recorder.state !== 'inactive') recorder.stop();
+      recording = false;
+      recordBtn.textContent = '⏺️ Ghi';
+      updateRecIndicator();
+      // enable download after onstop produces blob
+    }
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    // after click, optionally revoke previous url later
+    setTimeout(()=> {
+      if(downloadBtn.href){
+        try{ URL.revokeObjectURL(downloadBtn.href); } catch(e) {}
+      }
+    }, 10000);
+  });
+
+  // init on load
+  function init(){
+    // size canvas to container aspect ratio
+    const stage = document.getElementById('stage');
+    // set canvas rect to stage size
+    const rect = stage.getBoundingClientRect();
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    resize();
+    initScene();
+    last = performance.now();
+    raf = requestAnimationFrame(step);
+    updateRecIndicator();
+  }
+
+  // handle resize observer for responsive
+  let resizeTimeout;
+  const ro = new ResizeObserver(entries => {
+    cancelAnimationFrame(raf);
+    resize();
+    // re-init particles count sensible to new size
+    initScene();
+    last = performance.now();
+    raf = requestAnimationFrame(step);
+  });
+  ro.observe(document.getElementById('stage'));
+
+  window.addEventListener('load', init);
+  window.addEventListener('beforeunload', ()=>{ if(downloadBtn.href) URL.revokeObjectURL(downloadBtn.href); });
+  window.addEventListener('orientationchange', () => setTimeout(()=> { resize(); initScene(); }, 300));
+
+  // expose for debug
+  window._triAn = { start: ()=> running = true, stop: ()=> running = false, reset: initScene };
+})();
+</script>
 </body>
 </html>
+
+
